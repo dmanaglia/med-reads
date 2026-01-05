@@ -1,0 +1,9 @@
+# Build
+dist/
+
+# Environment
+.env
+.env.local
+
+# Logs
+*.log
