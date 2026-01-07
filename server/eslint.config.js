@@ -15,6 +15,7 @@ export default [
       globals: globals.node,
       parserOptions: {
         sourceType: 'module',
+        tsconfigRootDir: __dirname,
       },
     },
     rules: {
