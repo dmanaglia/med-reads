@@ -1,67 +1,100 @@
-import { Container, Typography, Box, Button, Stack } from '@mui/material';
+import { useState, useEffect } from 'react';
+import {
+  Container,
+  Typography,
+  Box,
+  Button,
+  Stack,
+  CircularProgress,
+  Alert,
+} from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
-import { BookPost, type Book } from '../../components/BookPost';
+import { BookPost } from '../../components/BookPost/BookPost';
+import { BookSearchModal } from '../../components/BookSearchModal';
+import { BookReviewModal } from '../../components/BookReviewModal';
 import { useAuth } from '../../hooks/useAuth';
-
-// Mock data for now
-const mockBooks: Book[] = [
-  {
-    id: '1',
-    title: 'The Great Gatsby',
-    author: 'F. Scott Fitzgerald',
-    description:
-      'A classic novel set in the Jazz Age that explores themes of wealth, love, and the American Dream. Nick Carraway becomes drawn into the world of his mysterious neighbor, Jay Gatsby, and his obsession with Daisy Buchanan.',
-    imageUrl: 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?w=400',
-    purchaseLink:
-      'https://www.amazon.com/Great-Gatsby-F-Scott-Fitzgerald/dp/0743273567',
-    tags: ['Classic', 'Fiction', 'American Literature'],
-    publishedDate: '1925-04-10',
-  },
-  {
-    id: '2',
-    title: 'To Kill a Mockingbird',
-    author: 'Harper Lee',
-    description:
-      'A gripping tale of racial injustice and childhood innocence in the Deep South. Through the eyes of Scout Finch, we witness her father Atticus defend a Black man falsely accused of a crime.',
-    imageUrl: 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400',
-    purchaseLink:
-      'https://www.amazon.com/Kill-Mockingbird-Harper-Lee/dp/0060935464',
-    tags: ['Classic', 'Fiction', 'Historical'],
-    publishedDate: '1960-07-11',
-  },
-  {
-    id: '3',
-    title: '1984',
-    author: 'George Orwell',
-    description:
-      'A dystopian masterpiece that depicts a totalitarian society under constant surveillance. Winston Smith struggles to maintain his humanity in a world where independent thought is a crime.',
-    imageUrl:
-      'https://images.unsplash.com/photo-1495446815901-a7297e633e8d?w=400',
-    purchaseLink:
-      'https://www.amazon.com/1984-Signet-Classics-George-Orwell/dp/0451524934',
-    tags: ['Dystopian', 'Science Fiction', 'Political'],
-    publishedDate: '1949-06-08',
-  },
-];
+import type { Book, GoogleBook } from '../../types/book';
+import { bookApi } from '../../services/api';
 
 export const HomePage = () => {
   const { user } = useAuth();
   const isAdmin = user?.isAdmin;
 
-  const handleEdit = (book: Book) => {
-    console.log('Edit book:', book);
-    // TODO: Open edit modal
-  };
+  const [books, setBooks] = useState<Book[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const handleDelete = (bookId: string) => {
-    console.log('Delete book:', bookId);
-    // TODO: Show confirmation dialog and delete
+  const [searchModalOpen, setSearchModalOpen] = useState(false);
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [selectedGoogleBook, setSelectedGoogleBook] =
+    useState<GoogleBook | null>(null);
+  const [editingBook, setEditingBook] = useState<Book | undefined>(undefined);
+
+  // Load books on mount
+  useEffect(() => {
+    loadBooks();
+  }, []);
+
+  const loadBooks = async () => {
+    setIsLoading(true);
+    setError('');
+    try {
+      const data = await bookApi.getAllBooks();
+      setBooks(data);
+    } catch (err) {
+      setError('Failed to load books');
+      console.error(err);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleAddNew = () => {
-    console.log('Add new book');
-    // TODO: Open create modal
+    setSearchModalOpen(true);
   };
+
+  const handleSelectBook = (book: GoogleBook) => {
+    setSelectedGoogleBook(book);
+    setEditingBook(undefined);
+    setReviewModalOpen(true);
+  };
+
+  const handleEdit = (book: Book) => {
+    setEditingBook(book);
+    setSelectedGoogleBook(null);
+    setReviewModalOpen(true);
+  };
+
+  const handleDelete = async (bookId: string) => {
+    if (!confirm('Are you sure you want to delete this book?')) return;
+
+    try {
+      await bookApi.deleteBook(bookId);
+      loadBooks(); // Reload the list
+    } catch (err) {
+      alert('Failed to delete book');
+      console.error(err);
+    }
+  };
+
+  const handleReviewSuccess = () => {
+    loadBooks(); // Reload the list
+  };
+
+  if (isLoading) {
+    return (
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          minHeight: '50vh',
+        }}
+      >
+        <CircularProgress />
+      </Box>
+    );
+  }
 
   return (
     <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
@@ -95,9 +128,15 @@ export const HomePage = () => {
         )}
       </Box>
 
+      {error && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          {error}
+        </Alert>
+      )}
+
       {/* Book List */}
       <Stack spacing={3}>
-        {mockBooks.map(book => (
+        {books.map(book => (
           <BookPost
             key={book.id}
             book={book}
@@ -107,19 +146,33 @@ export const HomePage = () => {
         ))}
       </Stack>
 
-      {/* Empty State (when no books) */}
-      {mockBooks.length === 0 && (
-        <Box
-          sx={{
-            textAlign: 'center',
-            py: 8,
-          }}
-        >
+      {/* Empty State */}
+      {books.length === 0 && !isLoading && (
+        <Box sx={{ textAlign: 'center', py: 8 }}>
           <Typography variant="h6" color="text.secondary">
             No books yet. {isAdmin && 'Click "Add New Book" to get started!'}
           </Typography>
         </Box>
       )}
+
+      {/* Modals */}
+      <BookSearchModal
+        open={searchModalOpen}
+        onClose={() => setSearchModalOpen(false)}
+        onSelectBook={handleSelectBook}
+      />
+
+      <BookReviewModal
+        open={reviewModalOpen}
+        onClose={() => {
+          setReviewModalOpen(false);
+          setSelectedGoogleBook(null);
+          setEditingBook(undefined);
+        }}
+        onSuccess={handleReviewSuccess}
+        book={selectedGoogleBook}
+        existingBook={editingBook}
+      />
     </Container>
   );
 };

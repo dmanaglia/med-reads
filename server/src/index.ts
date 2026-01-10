@@ -1,18 +1,18 @@
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-// import booksRouter from './routes/books.js';
+import booksRouter from './routes/books.js';
 import authRouter from './routes/auth.js';
+import googleBooksRouter from './routes/googleBooks.js';
 
 dotenv.config();
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 3001;
 
-// Middleware - CORS MUST come before routes
 app.use(
   cors({
-    origin: 'http://localhost:5173', // Vite's default port
+    origin: 'http://localhost:5173',
     credentials: true,
   })
 );
@@ -24,8 +24,9 @@ app.get('/api', (_req: Request, res: Response) => {
   res.json({ message: 'Welcome to Book Tracker API' });
 });
 
-// app.use('/api/books', booksRouter);
+app.use('/api/books', booksRouter);
 app.use('/api/auth', authRouter);
+app.use('/api/google-books', googleBooksRouter);
 
 // Error handling middleware
 app.use((err: Error, _req: Request, res: Response) => {
